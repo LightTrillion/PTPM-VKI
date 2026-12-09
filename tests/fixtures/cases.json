@@ -1,0 +1,19 @@
+[
+  {
+    "fixture": "sample_forum.html",
+    "expected": [
+      {"id": 101, "name": "alice", "message": "<p>Hello <b>world</b></p>"},
+      {"id": 102, "name": "bob", "message": "Second comment"}
+    ]
+  },
+  {
+    "fixture": "broken_blocks.html",
+    "expected": [
+      {"id": 203, "name": "ok", "message": "Valid one"}
+    ]
+  },
+  {
+    "fixture": "empty.html",
+    "expected": []
+  }
+]
