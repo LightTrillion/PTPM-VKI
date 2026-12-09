@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>AngularJS calculator — учебный стенд</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 24px; }
+  table { border-collapse: collapse; }
+  td { padding: 4px 8px; }
+  input { width: 120px; padding: 3px; }
+  button { margin-right: 4px; }
+  b.result { font-size: 20px; }
+  .note { color: #888; font-size: 12px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<h3>AngularJS calculator</h3>
+
+<table>
+  <tr>
+    <td>a =</td>
+    <td><input type="text" ng-model="a" value="0" autocomplete="off"></td>
+    <td>
+      <button type="button" ng-click="inca()">+1</button>
+      <button type="button" ng-click="deca()">-1</button>
+    </td>
+  </tr>
+  <tr>
+    <td>b =</td>
+    <td><input type="text" ng-model="b" value="0" autocomplete="off"></td>
+    <td>
+      <button type="button" ng-click="incb()">+1</button>
+      <button type="button" ng-click="decb()">-1</button>
+    </td>
+  </tr>
+  <tr>
+    <td>operation:</td>
+    <td>
+      <select ng-model="operation">
+        <option value="+" selected>+</option>
+        <option value="-">-</option>
+        <option value="*">*</option>
+        <option value="/">/</option>
+        <option value="**">**</option>
+      </select>
+    </td>
+    <td></td>
+  </tr>
+</table>
+
+<p><b class="result">0 + 0 = 0</b></p>
+
+<p class="note">
+  Учебный стенд для лабораторной работы по UI-тестированию (Page Object Model).
+  Разметка и локаторы совпадают с оригинальным Simple Calculator.
+</p>
+
+<script>
+(function () {
+  "use strict";
+
+  var inputA = document.querySelector("input[ng-model='a']");
+  var inputB = document.querySelector("input[ng-model='b']");
+  var selectOperation = document.querySelector("select[ng-model='operation']");
+  var output = document.querySelector("b.result");
+
+  function toNumber(raw) {
+    var value = parseFloat(String(raw).replace(",", "."));
+    return isNaN(value) ? 0 : value;
+  }
+
+  function format(value) {
+    if (value === Infinity) { return "Infinity"; }
+    if (value === -Infinity) { return "-Infinity"; }
+    if (isNaN(value)) { return "NaN"; }
+    return String(parseFloat(value.toFixed(10)));
+  }
+
+  function compute(a, b, operation) {
+    switch (operation) {
+      case "+": return a + b;
+      case "-": return a - b;
+      case "*": return a * b;
+      case "/": return a / b;
+      case "**": return Math.pow(a, b);
+      default: return NaN;
+    }
+  }
+
+  function render() {
+    var a = toNumber(inputA.value);
+    var b = toNumber(inputB.value);
+    var operation = selectOperation.value;
+    output.textContent = format(a) + " " + operation + " " + format(b) + " = " + format(compute(a, b, operation));
+  }
+
+  function bump(input, delta) {
+    input.value = String(toNumber(input.value) + delta);
+    render();
+  }
+
+  inputA.addEventListener("input", render);
+  inputB.addEventListener("input", render);
+  selectOperation.addEventListener("change", render);
+
+  document.querySelector("button[ng-click='inca()']").addEventListener("click", function () { bump(inputA, 1); });
+  document.querySelector("button[ng-click='deca()']").addEventListener("click", function () { bump(inputA, -1); });
+  document.querySelector("button[ng-click='incb()']").addEventListener("click", function () { bump(inputB, 1); });
+  document.querySelector("button[ng-click='decb()']").addEventListener("click", function () { bump(inputB, -1); });
+
+  render();
+})();
+</script>
+</body>
+</html>
