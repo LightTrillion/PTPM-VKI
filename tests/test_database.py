@@ -1,4 +1,4 @@
-"""Юнит-тесты для класса TriangleDatabase."""
+"""Юнит-тесты TriangleDatabase: проверка состояния, реальная БД в памяти."""
 
 import unittest
 import sys
@@ -13,7 +13,7 @@ class TestTriangleDatabase(unittest.TestCase):
     """Тесты класса работы с базой данных TriangleDatabase."""
 
     def setUp(self):
-        """Каждый тест получает чистую БД в памяти."""
+        """Приватная зависимость: чистая БД в памяти перед каждым тестом."""
         self.db = TriangleDatabase(":memory:")
 
     def tearDown(self):
@@ -21,7 +21,7 @@ class TestTriangleDatabase(unittest.TestCase):
 
     def test_add_and_get_record(self):
         """Запись добавляется и находится по трём сторонам."""
-        self.db.add_record(3.0, 4.0, 5.0, "разносторонний", None)
+        self.assertTrue(self.db.add_record(3.0, 4.0, 5.0, "разносторонний", None))
         record = self.db.get_record(3.0, 4.0, 5.0)
         self.assertIsNotNone(record)
         self.assertEqual(record["triangle_type"], "разносторонний")
@@ -29,35 +29,30 @@ class TestTriangleDatabase(unittest.TestCase):
 
     def test_get_record_returns_none_for_missing(self):
         """Поиск несуществующей записи возвращает None."""
-        record = self.db.get_record(99.0, 99.0, 99.0)
-        self.assertIsNone(record)
+        self.assertIsNone(self.db.get_record(99.0, 99.0, 99.0))
 
     def test_add_record_with_error_message(self):
         """Запись с сообщением об ошибке сохраняется корректно."""
         self.db.add_record(1.0, 1.0, 10.0, "не треугольник", "Ошибка: неравенство")
         record = self.db.get_record(1.0, 1.0, 10.0)
-        self.assertIsNotNone(record)
         self.assertEqual(record["triangle_type"], "не треугольник")
         self.assertEqual(record["error_message"], "Ошибка: неравенство")
 
     def test_delete_existing_record(self):
         """Существующая запись удаляется успешно."""
         self.db.add_record(3.0, 4.0, 5.0, "разносторонний", None)
-        deleted = self.db.delete_record(3.0, 4.0, 5.0)
-        self.assertTrue(deleted)
+        self.assertTrue(self.db.delete_record(3.0, 4.0, 5.0))
         self.assertIsNone(self.db.get_record(3.0, 4.0, 5.0))
 
     def test_delete_nonexistent_record_returns_false(self):
         """Удаление несуществующей записи возвращает False."""
-        deleted = self.db.delete_record(99.0, 99.0, 99.0)
-        self.assertFalse(deleted)
+        self.assertFalse(self.db.delete_record(99.0, 99.0, 99.0))
 
     def test_get_all_records(self):
         """Все записи возвращаются корректно."""
         self.db.add_record(1.0, 1.0, 1.0, "равносторонний", None)
         self.db.add_record(3.0, 4.0, 5.0, "разносторонний", None)
-        records = self.db.get_all_records()
-        self.assertEqual(len(records), 2)
+        self.assertEqual(len(self.db.get_all_records()), 2)
 
     def test_clear_removes_all_records(self):
         """Очистка таблицы удаляет все записи."""
@@ -67,16 +62,23 @@ class TestTriangleDatabase(unittest.TestCase):
         self.assertEqual(len(self.db.get_all_records()), 0)
 
     def test_record_identified_by_three_lengths(self):
-        """Запись идентифицируется строго по трём сторонам."""
+        """Запись идентифицируется строго по трём сторонам в порядке ввода."""
         self.db.add_record(3.0, 4.0, 5.0, "разносторонний", None)
-        # Другой порядок сторон — другая запись
-        record = self.db.get_record(4.0, 3.0, 5.0)
-        self.assertIsNone(record)
+        self.assertIsNone(self.db.get_record(4.0, 3.0, 5.0))
 
-    def test_duplicate_add_does_not_overwrite_record(self):
-        self.db.add_record(3.0, 4.0, 5.0, "разносторонний", None)
-        self.db.add_record(3.0, 4.0, 5.0, "равносторонний", "ошибка")  # INSERT OR IGNORE
-        self.assertEqual(self.db.get_record(3.0, 4.0, 5.0)["triangle_type"], "разносторонний")
+    def test_duplicate_add_returns_false_and_keeps_old_record(self):
+        """Исправленный дефект: дубль не перезаписывает запись и возвращает False."""
+        self.assertTrue(self.db.add_record(3.0, 4.0, 5.0, "разносторонний", None))
+        self.assertFalse(self.db.add_record(3.0, 4.0, 5.0, "равносторонний", "ошибка"))
+        record = self.db.get_record(3.0, 4.0, 5.0)
+        self.assertEqual(record["triangle_type"], "разносторонний")
+        self.assertIsNone(record["error_message"])
+
+    def test_add_record_returns_false_on_database_error(self):
+        """Негативный кейс: соединение закрыто -> sqlite3.Error -> False."""
+        self.db.close()
+        self.assertFalse(self.db.add_record(1.0, 1.0, 1.0, "равносторонний", None))
+
 
 if __name__ == "__main__":
     unittest.main()
