@@ -11,17 +11,10 @@ class TriangleDatabase:
     """
     Класс работы с базой данных (SQLite).
 
-    Одна запись БД содержит:
-        - длина1, длина2, длина3 — стороны треугольника (идентификатор записи)
-        - тип_треугольника — результат вычисления
-        - сообщение_об_ошибке — сообщение об ошибке (если она есть)
+    Одна запись: length1, length2, length3 (ключ), triangle_type, error_message.
     """
 
     def __init__(self, db_path: str = ":memory:"):
-        """
-        Args:
-            db_path: путь к файлу БД (по умолчанию — БД в памяти)
-        """
         self.db_path = db_path
         self.connection = sqlite3.connect(db_path)
         self.connection.row_factory = sqlite3.Row
@@ -56,10 +49,11 @@ class TriangleDatabase:
         Добавляет запись в БД.
 
         Returns:
-            True если запись добавлена, False если такая запись уже существует
+            True если запись добавлена, False если запись уже существует
+            или произошла ошибка БД.
         """
         try:
-            self.connection.execute(
+            cursor = self.connection.execute(
                 """
                 INSERT OR IGNORE INTO triangles
                     (length1, length2, length3, triangle_type, error_message)
@@ -68,11 +62,17 @@ class TriangleDatabase:
                 (length1, length2, length3, triangle_type, error_message),
             )
             self.connection.commit()
-            logger.info(
-                "Добавлена запись: %s, %s, %s -> %s",
-                length1, length2, length3, triangle_type,
-            )
-            return True
+            added = cursor.rowcount > 0  # ИСПРАВЛЕНО: было无条件 return True
+            if added:
+                logger.info(
+                    "Добавлена запись: %s, %s, %s -> %s",
+                    length1, length2, length3, triangle_type,
+                )
+            else:
+                logger.warning(
+                    "Запись уже существует: %s, %s, %s", length1, length2, length3
+                )
+            return added
         except sqlite3.Error as e:
             logger.error("Ошибка при добавлении записи: %s", e)
             return False
@@ -80,12 +80,7 @@ class TriangleDatabase:
     def get_record(
         self, length1: float, length2: float, length3: float
     ) -> Optional[dict]:
-        """
-        Получает запись из БД по трём сторонам.
-
-        Returns:
-            dict с данными записи или None, если запись не найдена
-        """
+        """Возвращает запись по трём сторонам или None."""
         cursor = self.connection.execute(
             """
             SELECT length1, length2, length3, triangle_type, error_message
@@ -96,9 +91,7 @@ class TriangleDatabase:
         )
         row = cursor.fetchone()
         if row is None:
-            logger.debug(
-                "Запись не найдена: %s, %s, %s", length1, length2, length3
-            )
+            logger.debug("Запись не найдена: %s, %s, %s", length1, length2, length3)
             return None
         result = {
             "length1": row["length1"],
@@ -113,12 +106,7 @@ class TriangleDatabase:
     def delete_record(
         self, length1: float, length2: float, length3: float
     ) -> bool:
-        """
-        Удаляет запись из БД.
-
-        Returns:
-            True если запись удалена, False если запись не найдена
-        """
+        """Удаляет запись. True — удалена, False — не найдена."""
         cursor = self.connection.execute(
             """
             DELETE FROM triangles
@@ -129,13 +117,10 @@ class TriangleDatabase:
         self.connection.commit()
         deleted = cursor.rowcount > 0
         if deleted:
-            logger.info(
-                "Удалена запись: %s, %s, %s", length1, length2, length3
-            )
+            logger.info("Удалена запись: %s, %s, %s", length1, length2, length3)
         else:
             logger.warning(
-                "Запись для удаления не найдена: %s, %s, %s",
-                length1, length2, length3,
+                "Запись для удаления не найдена: %s, %s, %s", length1, length2, length3
             )
         return deleted
 
