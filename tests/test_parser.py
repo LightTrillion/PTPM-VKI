@@ -91,6 +91,19 @@ class TestForumParser(unittest.TestCase):
         repo.add.assert_called_once_with(7, "u", "m")
         repo.update.assert_not_called()
 
+    def test_full_pipeline_fetch_parse_save(self):
+        repo = DatabaseRepository(":memory:")
+        response = Mock(); response.text = self.html
+        try:
+            with patch.object(self.parser.session, "get", return_value=response) as mock_get:
+                data = self.parser.parse_page("https://example.org/topic")   # сеть = мок
+            count = self.parser.save_to_db(data, repo)                       # БД = реальная
+            self.assertEqual(count, 2)
+            self.assertEqual(repo.get_by_id(101)["name"], "alice")
+            mock_get.assert_called_once_with("https://example.org/topic", timeout=10)
+        finally:
+            repo.close()
+
 
 if __name__ == "__main__":
     unittest.main()
